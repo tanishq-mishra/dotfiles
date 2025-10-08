@@ -1,4 +1,5 @@
 {
+    "global": { "show_in_menu_bar": false },
     "profiles": [
         {
             "complex_modifications": {
@@ -26,9 +27,14 @@
                                 "conditions": [
                                     {
                                         "identifiers": [
-                                            { "is_built_in_keyboard": true },
-                                            { "vendor_id": 1452 },
-                                            { "vendor_id": 76 }
+                                            {
+                                                "product_id": 835,
+                                                "vendor_id": 1452
+                                            },
+                                            {
+                                                "product_id": 666,
+                                                "vendor_id": 76
+                                            }
                                         ],
                                         "type": "device_if"
                                     }

@@ -1,0 +1,59 @@
+{
+    "profiles": [
+        {
+            "complex_modifications": {
+                "rules": [
+                    {
+                        "description": "Map Home and Right Option to Hyper",
+                        "manipulators": [
+                            {
+                                "from": { "key_code": "home" },
+                                "to": {
+                                    "key_code": "left_shift",
+                                    "modifiers": ["left_command", "left_control", "left_option"]
+                                },
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "right_option" },
+                                "to": {
+                                    "key_code": "left_shift",
+                                    "modifiers": ["left_command", "left_control", "left_option"]
+                                },
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "product_id": 835,
+                                                "vendor_id": 1452
+                                            },
+                                            {
+                                                "product_id": 666,
+                                                "vendor_id": 76
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ],
+                                "from": { "key_code": "backslash" },
+                                "parameters": { "basic.to_if_alone_timeout_milliseconds": 50 },
+                                "to": {
+                                    "key_code": "left_shift",
+                                    "modifiers": ["left_command", "left_control", "left_option"]
+                                },
+                                "to_if_held_down": { "key_code": "backslash" },
+                                "type": "basic"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "name": "Default profile",
+            "selected": true,
+            "virtual_hid_keyboard": { "keyboard_type_v2": "ansi" }
+        }
+    ]
+}

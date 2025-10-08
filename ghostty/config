@@ -12,7 +12,7 @@ quick-terminal-position=bottom
 
 # window decorations
 
-macos-titlebar-style = hidden
+macos-titlebar-style = tabs
 window-padding-x = 1
 window-padding-y = 5,0
 
