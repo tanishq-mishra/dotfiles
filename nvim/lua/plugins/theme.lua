@@ -1,70 +1,48 @@
+local function system_uses_dark_theme()
+	local defaults = "/usr/bin/defaults"
+	if vim.fn.executable(defaults) ~= 1 then
+		return vim.o.background == "dark"
+	end
+
+	local ok, process = pcall(vim.system, { defaults, "read", "-g", "AppleInterfaceStyle" }, { text = true })
+	if not ok then
+		return vim.o.background == "dark"
+	end
+
+	local result = process:wait()
+	return result.code == 0 and vim.trim(result.stdout or "") == "Dark"
+end
+
+local function apply_theme()
+	local background = system_uses_dark_theme() and "dark" or "light"
+	if vim.o.background == background and vim.g.colors_name == "jellybeans" then
+		return
+	end
+
+	vim.o.background = background
+	vim.cmd.colorscheme("jellybeans")
+end
+
 return {
-  "wtfox/jellybeans.nvim",
-  priority = 1000,
-  config = function()
-    require("jellybeans").setup({})
-    vim.cmd.colorscheme("jellybeans")
-  end,
+	"wtfox/jellybeans.nvim",
+	lazy = false,
+	priority = 1000,
+	opts = {
+		background = {
+			dark = "jellybeans", -- default dark palette
+			light = "jellybeans_muted_light", -- default light palette
+		},
+	},
+	config = function(_, opts)
+		require("jellybeans").setup(opts)
+		apply_theme()
+
+		vim.api.nvim_create_autocmd("FocusGained", {
+			group = vim.api.nvim_create_augroup("system_theme", { clear = true }),
+			desc = "Match the colorscheme to the macOS appearance",
+			-- Let ColorScheme listeners rebuild plugin highlight groups immediately.
+			nested = true,
+			callback = apply_theme,
+		})
+	end,
 }
-
--- return {
---   "navarasu/onedark.nvim",
---   priority = 1000,
---   config = function()
---     require("onedark").setup({
---       style = "warmer",
---       term_colors = true,
---       code_style = {
---         comments = "italic",
---         keywords = "none",
---         functions = "bold",
---         strings = "italic",
---         variables = "none",
---       },
---
---       -- Lualine options --
---       lualine = {
---         transparent = true, -- lualine center bar transparency
---       },
---     })
---     require("onedark").load()
---   end,
--- }
-
---return {
---  "nyoom-engineering/oxocarbon.nvim",
---  config = function()
---    vim.opt.background = "dark" -- set this to dark or light
---    vim.cmd("colorscheme oxocarbon")
---  end,
---}
-
---return {
---	"rebelot/kanagawa.nvim",
---	lazy = false,
---	priority = 1000,
---	config = function()
---		require("kanagawa").setup({
---			compile = false, -- enable compiling the colorscheme
---			undercurl = true, -- enable undercurls
---			commentStyle = { italic = true },
---			functionStyle = {},
---			keywordStyle = { italic = true },
---			statementStyle = { bold = true },
---			typeStyle = {},
---			transparent = false, -- do not set background color
---			dimInactive = false, -- dim inactive window `:h hl-NormalNC`
---			terminalColors = true, -- define vim.g.terminal_color_{0,17}
---			colors = { -- add/modify theme and palette colors
---				palette = {},
---				theme = { wave = {}, lotus = {}, dragon = {}, all = {} },
---			},
---			theme = "dragon", -- Load "wave" theme when 'background' option is not set
---			background = { -- map the value of 'background' option to a theme
---				dark = "dragon", -- try "dragon" !
---				light = "lotus",
---			},
---		})
---    vim.cmd("colorscheme kanagawa")
---	end,
---}

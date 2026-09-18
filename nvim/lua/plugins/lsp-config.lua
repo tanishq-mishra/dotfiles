@@ -1,111 +1,146 @@
-return {
-	-- Mason: Package manager for LSP, DAP, linters, and formatters
-	{
-		"williamboman/mason.nvim",
-		lazy = false,
-		config = function()
-			require("mason").setup()
+local function ensure_node_tools_on_path()
+	if vim.fn.executable("node") == 1 and vim.fn.executable("npm") == 1 then
+		return
+	end
+
+	local fnm = vim.fn.exepath("fnm")
+	if fnm == "" then
+		for _, candidate in ipairs({ "/opt/homebrew/bin/fnm", "/usr/local/bin/fnm" }) do
+			if vim.fn.executable(candidate) == 1 then
+				fnm = candidate
+				break
+			end
+		end
+	end
+
+	if fnm == "" then
+		vim.notify("Node.js, npm, and fnm are unavailable; Mason package installs may fail", vim.log.levels.WARN)
+		return
+	end
+
+	local ok, process = pcall(
+		vim.system,
+		{ fnm, "exec", "--using=default", "--", "node", "-p", "process.execPath" },
+		{ text = true }
+	)
+	if not ok then
+		vim.notify("Could not start FNM to resolve the default Node installation", vim.log.levels.WARN)
+		return
+	end
+
+	local result = process:wait()
+	if result.code ~= 0 then
+		vim.notify("Could not resolve the default FNM Node installation", vim.log.levels.WARN)
+		return
+	end
+
+	local node_path = vim.trim(result.stdout or "")
+	if vim.fn.executable(node_path) ~= 1 then
+		vim.notify("FNM returned an invalid Node executable", vim.log.levels.WARN)
+		return
+	end
+
+	local node_bin = vim.fs.dirname(node_path)
+	vim.env.PATH = node_bin .. ":" .. (vim.env.PATH or "")
+
+	if vim.fn.executable("npm") ~= 1 then
+		vim.notify("The default FNM installation does not provide npm", vim.log.levels.WARN)
+	end
+end
+
+-- GUI apps do not inherit FNM's shell-managed Node path.
+ensure_node_tools_on_path()
+
+local mason_servers = {
+	"cssls",
+	"eslint",
+	"html",
+	"jsonls",
+	"lua_ls",
+	"ts_ls",
+}
+
+local perforce_root = vim.fs.joinpath(vim.fn.expand("~"), "Perforce")
+
+local server_configs = {
+	biome = {},
+	cssls = {},
+	eslint = {},
+	gopls = {},
+	html = {},
+	jsonls = {},
+	lua_ls = {
+		settings = {
+			Lua = {
+				diagnostics = {
+					globals = { "vim" },
+				},
+			},
+		},
+	},
+	perlpls = {
+		settings = {
+			perl = {
+				inc = {
+					"src/binaries/sfwww/perl/",
+					"src/binaries/sfwww/perl/t/",
+					vim.fs.joinpath(perforce_root, "tanimish_7_8_MAIN", "src/binaries/sfwww/perl"),
+					vim.fs.joinpath(perforce_root, "tanimish_10_0_MAIN", "src/binaries/sfwww/perl"),
+				},
+			},
+		},
+	},
+	ts_ls = {
+		on_attach = function(client)
+			-- Formatting is handled by dedicated formatters.
+			client.server_capabilities.documentFormattingProvider = false
 		end,
 	},
-	-- Mason LSPConfig: Bridge between Mason and nvim-lspconfig
+}
+
+return {
 	{
 		"williamboman/mason-lspconfig.nvim",
 		lazy = false,
-		config = function()
-			require("mason-lspconfig").setup({
-				ensure_installed = {
-					"lua_ls",
-					"ts_ls",
-					"html",
-					"cssls",
-					"jsonls",
-					"eslint",
+		dependencies = {
+			{
+				"williamboman/mason.nvim",
+				opts = {},
+			},
+			{
+				"neovim/nvim-lspconfig",
+				dependencies = {
+					"hrsh7th/cmp-nvim-lsp",
 				},
-				automatic_installation = true,
-			})
-		end,
-	},
-	-- LSP Configuration
-	{
-		"neovim/nvim-lspconfig",
-		lazy = false,
-		config = function()
-			local capabilities = require("cmp_nvim_lsp").default_capabilities()
-			local lspconfig = require("lspconfig")
+				config = function()
+					local capabilities = require("cmp_nvim_lsp").default_capabilities()
 
-			-- Common LSP config setup function
-			local function setup_lsp(server, custom_opts)
-				local opts = {
-					capabilities = capabilities,
-				}
-
-				if custom_opts then
-					for k, v in pairs(custom_opts) do
-						opts[k] = v
+					for server_name, config in pairs(server_configs) do
+						vim.lsp.config(
+							server_name,
+							vim.tbl_deep_extend("force", { capabilities = capabilities }, config)
+						)
 					end
-				end
 
-				lspconfig[server].setup(opts)
-			end
+					vim.lsp.enable(vim.tbl_keys(server_configs))
 
-			-- JavaScript/TypeScript
-			setup_lsp("ts_ls", {
-				on_attach = function(client, _)
-					-- Disable formatting in favor of specialized formatters
-					client.server_capabilities.documentFormattingProvider = false
+					vim.diagnostic.config({
+						virtual_text = false,
+					})
+
+					vim.opt.updatetime = 250
+					vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
+						group = vim.api.nvim_create_augroup("lsp_diagnostics", { clear = true }),
+						desc = "Show diagnostics under the cursor",
+						callback = function()
+							vim.diagnostic.open_float({ focus = false })
+						end,
+					})
 				end,
-			})
-
-			-- Frontend/Web development
-			setup_lsp("html")
-			setup_lsp("jsonls")
-			setup_lsp("cssls")
-			setup_lsp("eslint")
-			setup_lsp("biome")
-
-			-- Other languages
-			setup_lsp("lua_ls", {
-				settings = {
-					Lua = {
-						diagnostics = {
-							globals = { "vim" },
-						},
-					},
-				},
-			})
-			setup_lsp("gopls")
-
-			-- Perl LSP setup
-			setup_lsp("perlpls", {
-				settings = {
-					perl = {
-						perlInc = {
-							"src/binaries/sfwww/perl/",
-							"src/binaries/sfwww/perl/t/",
-							"/Users/tanimish/Perforce/tanimish_7_8_MAIN/src/binaries/sfwww/perl/",
-              "/Users/tanimish/Perforce/tanimish_10_0_MAIN/src/binaries/sfwww/perl/",
-						},
-						logging = true,
-					},
-				},
-			})
-
-			-- Diagnostics configuration
-			vim.diagnostic.config({
-				virtual_text = false,  -- Disable inline diagnostic messages
-				open_float = true,     -- Show diagnostics in floating window
-			})
-
-			-- Show diagnostics on hover
-			vim.o.updatetime = 250  -- Faster update time for better UX
-			vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-				group = vim.api.nvim_create_augroup("float_diagnostic", { clear = true }),
-				callback = function()
-					vim.diagnostic.open_float(nil, { focus = false })
-				end,
-			})
-
-			-- LSP keymaps are defined in lspsaga.lua
-		end,
+			},
+		},
+		opts = {
+			ensure_installed = mason_servers,
+		},
 	},
 }
